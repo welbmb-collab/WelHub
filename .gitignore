@@ -1,0 +1,9 @@
+*
+!/*.cs
+!/*.cmd
+!/*.ico
+!/devices.png
+!/Gold.png
+!/app.manifest
+!/README.md
+!/.gitignore
