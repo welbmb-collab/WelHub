@@ -77,10 +77,10 @@ partial class Dock{
  for(int k=0;k<Math.Min(items.Count,limit);k++){
  int id=items[(widgetStart+k)%items.Count],j=id==PadIndex()?2:id<2?id:3;int n=-1;DateTime at=DateTime.MinValue,now=DateTime.UtcNow;
  if(id>=0&&id<slots.Length&&slots[id].listed){
- int value;if(charge.TryGetValue(slots[id],out value)&&updated.TryGetValue(slots[id],out at)&&(now-at).TotalMinutes<5)n=CardLevel(slots[id],value);}
- bool bolt=j==0?monitorUSB&&headCharging&&(now-directAt[0]).TotalSeconds<30:j==1?monitorUSB&&watching&&vtStatus==2&&(now-directAt[1]).TotalSeconds<30:j==2&&readPad&&latestPad!=null&&latestPad.Charging&&(now-latestPad.At).TotalSeconds<30;
+ int value;if(ActiveLevel(slots[id],out value,out at))n=CardLevel(slots[id],value);}
+ bool bolt=j==0?monitorUSB&&headCharging&&(now-directAt[0]).TotalSeconds<30:j==1?monitorUSB&&watching&&vtStatus==2&&(now-directAt[1]).TotalSeconds<30:j==2&&PadCharging(slots[id]);
  string percent=n<0?"—":((now-at).TotalSeconds>30?"~":"")+n+"%";
- if(n<0&&id>=0&&id<slots.Length)percent=Connection(slots[id]);Color color=n<0?dim:n<=15?C("FF827C"):n<=30?C("FFD175"):gold;
+ if(n<0&&id>=0&&id<slots.Length)percent=Connection(slots[id]);bool off=percent=="OFF";Color color=off?C("FF646A"):n<0?dim:n<=15?C("FF827C"):n<=30?C("FFD175"):gold;
  string symbol=j==2?"\uE7FC":id<3?glyph[id+1]:symbols[Math.Max(0,Math.Min(slots[id].symbol,symbols.Length-1))];
  int x=wm==1?16+index*110:16,y=wm==1?17:49+index*(wm==2?75:51);
  if(wm==2){var rect=new Rectangle(x,y,61,61);var old=c.Save();using(var clip=Curve(rect,14)){c.SetClip(clip,CombineMode.Intersect);if(id<3||j==2)DevicePicture(c,j==2?3:id,theme,rect);else if(slots[id].symbol>=2&&slots[id].symbol<=5)DevicePicture(c,slots[id].symbol-2,theme,rect);else label(symbol,x+12,y+14,32,gold,"Segoe MDL2 Assets");}c.Restore(old);}
@@ -92,7 +92,7 @@ partial class Dock{
  using(var pen=new Pen(Color.FromArgb(60,Color.White),5){StartCap=LineCap.Round,EndCap=LineCap.Round}){c.DrawLine(pen,left,line,w-21,line);if(n>0){pen.Color=color;c.DrawLine(pen,left,line,left+(w-21-left)*n/100f,line);}}
  }else if(index>0)using(var pen=new Pen(Color.FromArgb(95,gold)))c.DrawLine(pen,x-10,13,x-10,43);
  int tx=wm==1?x+28:w-88,ty=y+(wm==2?8:1);
- label(percent,tx,ty,15,color,"Segoe UI");
+ label(off?"\uE7E8":percent,tx,ty,15,color,off?"Segoe MDL2 Assets":"Segoe UI");
  if(bolt)label("⚡",tx+52,ty,15,gold,"Segoe UI Symbol");
  index++;
  }
@@ -186,6 +186,8 @@ partial class Dock{void Waves(int x,int w,int h){
  }
  }
 }
+
+
 
 
 

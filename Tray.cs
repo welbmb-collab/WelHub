@@ -76,11 +76,11 @@ partial class Dock{
  if(entry==null||i<0||i>=slots.Length)continue;
  var now=DateTime.UtcNow;
  var slot=slots[i];int n;DateTime when;
- bool valid=charge.TryGetValue(slot,out n)&&updated.TryGetValue(slot,out when)&&(now-when).TotalMinutes<5;
+ bool valid=ActiveLevel(slot,out n,out when);
  bool stale=valid&&(now-updated[slot]).TotalSeconds>30;
  bool plug=j==0?monitorUSB&&headCharging&&(now-directAt[0]).TotalSeconds<=30:
  j==1?monitorUSB&&watching&&vtStatus==2&&(now-directAt[1]).TotalSeconds<=30:
- readPad&&latestPad!=null&&latestPad.Charging&&(now-latestPad.At).TotalSeconds<=30;
+ PadCharging(slot);
  string label=(plug?"⚡ ":"")+(valid?(stale?"~":"")+CardLevel(slot,n)+"%":Connection(slot));
  if(entry.ShortcutKeyDisplayString!=label)entry.ShortcutKeyDisplayString=label;
  }
@@ -95,18 +95,18 @@ partial class Dock{
  for(int j=0;j<3;j++){
  int i=ids[j];if(i<0||i>=slots.Length||!slots[i].listed)continue;
  var slot=slots[i];int level=-1;DateTime time=DateTime.MinValue;
- if(!charge.TryGetValue(slot,out level)||!updated.TryGetValue(slot,out time)||(now-time).TotalMinutes>=5)level=-1;
+ if(!ActiveLevel(slot,out level,out time))level=-1;
  bool fresh=(now-time).TotalSeconds<=30;
  bool plug=j==0?monitorUSB&&headCharging&&(now-directAt[0]).TotalSeconds<=30:
  j==1?monitorUSB&&watching&&vtStatus==2&&(now-directAt[1]).TotalSeconds<=30:
- readPad&&latestPad!=null&&latestPad.Charging&&(now-latestPad.At).TotalSeconds<=30;
+ PadCharging(slot);
  int shown=level<0?-1:CardLevel(slot,level);
  tip+="\n"+names[j]+" "+(plug?"⚡":"")+(level<0?Connection(slot):(fresh?"":"~")+shown+"%");
  if(!fresh||level<0)continue;
  string alert=cycles[j].Step(level,plug,lowAlerts,fullAlerts);
  if(alert!="")message+=(message==""?"":"\n")+names[j]+" · "+alert+" ("+level+"%)";
  }
- if(tray.Text!=tip)tray.Text=tip;
+ if(tip.Length>63)tip=tip.Substring(0,63);if(tray.Text!=tip)tray.Text=tip;
  if(message!="")tray.ShowBalloonTip(5000,"WelHub · Baterias",message,ToolTipIcon.Info);
  }
  void UpdateMenu(){
@@ -158,6 +158,8 @@ partial class Dock{
   tray.MouseDoubleClick+=delegate(object o,MouseEventArgs e){if(e.Button==MouseButtons.Left)Restore();};
  }
 }
+
+
 
 
 

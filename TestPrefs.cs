@@ -46,33 +46,37 @@ partial class Dock{
  return "Controle · "+latestPad.Source+"  "+(latestPad.Level<0?"":latestPad.Level+"%   ")+latestPad.At.ToLocalTime().ToString("dd/MM HH:mm:ss")+"   "+(!latestPad.Fresh?"histórico":latestPad.Charging?"carregando":"última leitura");
  }
  void UpdatePad(){
- if(!readPad||padBusy||DateTime.UtcNow<padNext)return;
+ if(exiting||IsDisposed||!readPad||padBusy||DateTime.UtcNow<padNext)return;
  int idx=PadIndex();if(idx<3)return;var slot=slots[idx];
  bool gs=(slot.name+" "+Path.GetFileName(slot.path)).IndexOf("gamesir",StringComparison.OrdinalIgnoreCase)>=0;
- padBusy=true;padNext=DateTime.UtcNow.AddSeconds(6);
+ bool idle=observation.noPads;padBusy=true;padNext=DateTime.UtcNow.AddSeconds(6);
  System.Threading.ThreadPool.QueueUserWorkItem(delegate{
  bool online=false;PadReading r=null;
  try{
  var win=GameSirBattery.WindowsLevel(gs,out online);
  if(gs){
  int v=Receiver.Nova();
- if(v<0){System.Threading.Thread.Sleep(160);v=Receiver.Nova();}
- var app=GameSirBattery.Read(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"gamesir_connect"));
+ if(v<0&&online){System.Threading.Thread.Sleep(160);v=Receiver.Nova();}
+ var app=(v>=0&&v<100||v==255||v<0&&!online&&idle)?null:GameSirBattery.Read(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"gamesir_connect"));
+ if(app!=null&&(DateTime.UtcNow-app.At).TotalSeconds>30)app=null;
  r=GameSirBattery.ChooseNova(v,app,win);
  }else r=win;
  }catch(Exception){}
- try{BeginInvoke(new Action(delegate{padBusy=false;if(IsDisposed||!readPad||Array.IndexOf(slots,slot)<0)return;
- padOnline=online;latestPad=r;
+ try{BeginInvoke(new Action(delegate{padBusy=false;if(exiting||IsDisposed||!readPad||PadIndex()!=idx||idx>=slots.Length||slots[idx]!=slot)return;
+ if(!online&&observation.noPads&&r!=null&&r.Source!="USB")r=null;latestPad=r;
  if(btTimes.ContainsKey(slot)&&!PreferNova(slot))return;
  if(PreferNova(slot))btTimes.Remove(slot);
  if(r!=null&&r.Fresh&&r.Level>=0){
- if(gs){updated.Remove(slot);charge.Remove(slot);}
+ if(gs&&r.Source=="USB"){updated.Remove(slot);charge.Remove(slot);}
  SaveLevel(slot,r.Level,r.At);
  }else{DateTime prev;int old;if((r!=null&&r.Charging)||!updated.TryGetValue(slot,out prev)||(DateTime.UtcNow-prev).TotalSeconds>30||(gs&&charge.TryGetValue(slot,out old)&&old==100)){charge.Remove(slot);updated.Remove(slot);}}
  ui.Invalidate(); }));}catch(InvalidOperationException){}
  });
  }
 }
+
+
+
 
 
 

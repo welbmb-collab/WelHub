@@ -157,23 +157,23 @@ partial class Dock{
  }));}catch(InvalidOperationException){}
  });
  }
- void Battery(Slot s,int x,int y){int pct;DateTime seen;bool ok=charge.TryGetValue(s,out pct)&&updated.TryGetValue(s,out seen)&&(DateTime.UtcNow-seen).TotalMinutes<5;
+ void Battery(Slot s,int x,int y){int pct;DateTime seen;bool ok=ActiveLevel(s,out pct,out seen);
  string state=Connection(s);
- if(!ok&&state=="USB"){using(var p=new Pen(gold,1.6f))using(var b=new SolidBrush(gold)){
+ if(!ok&&state=="USB"&&!PadCharging(s)){using(var p=new Pen(gold,1.6f))using(var b=new SolidBrush(gold)){
  g.DrawLine(p,x+10,y+4,x+10,y+19);
  g.FillPolygon(b,new Point[]{new Point(x+10,y+1),new Point(x+7,y+6),new Point(x+13,y+6)});
  g.DrawLines(p,new Point[]{new Point(x+4,y+9),new Point(x+4,y+12),new Point(x+10,y+16),new Point(x+16,y+10),new Point(x+16,y+8)});
  g.FillEllipse(b,x+2,y+7,4,4);g.FillRectangle(b,x+14,y+5,4,4);g.FillEllipse(b,x+7,y+16,6,6);}T("USB",x+26,y,49,23,14,gold,true);return;}
- bool padBolt=readPad&&latestPad!=null&&latestPad.Charging&&latestPad.Fresh&&PadIndex()>=3&&Array.IndexOf(slots,s)==PadIndex()&&(DateTime.UtcNow-latestPad.At).TotalSeconds<30;
+ bool padBolt=PadCharging(s);
  if(ok)pct=CardLevel(s,pct); if(!ok&&!padBolt){
  if(state=="RX"||state=="ON"){T(state=="RX"?"Receptor":"Conectado",x-11,y,87,23,13,gold,true,true);return;}
- if(usbReady&&(s==slots[2]||Read(UsbLink(s),"")!="")&&!btTimes.ContainsKey(s)){
+ if(state=="OFF"){
  using(var pen=new Pen(C("FF646A"),2.3f)){g.DrawArc(pen,x+37,y+4,16,16,-55,290);g.DrawLine(pen,x+45,y+2,x+45,y+11);}
  }else T("—",x,y,78,23,14,dim,true,true);return;
  } DateTime at;bool old=ok&&updated.TryGetValue(s,out at)&&(DateTime.UtcNow-at).TotalSeconds>30;var ink=padBolt&&!ok?gold:ok?(pct<=15?C("FF827C"):pct<=30?C("FFD175"):gold):dim;
  using(var p=new Pen(ink,1.3f))using(var b=new SolidBrush(ink)){
  g.DrawRectangle(p,x,y+6,20,11);g.FillRectangle(b,x+22,y+9,2,5);
- if(ok&&pct<=30){
+ if(ok&&pct>30&&(state=="RX"||state=="USB"||state=="BT"))T(state,x-37,y,34,23,11,dim,true,true);if(ok&&pct<=30){
  int a=x-25;
  if(pct<=15)g.FillEllipse(b,a,y+4,15,15);
  else g.FillPolygon(b,new Point[]{new Point(a+7,y+3),new Point(a+16,y+18),new Point(a-2,y+18)});
@@ -190,6 +190,9 @@ partial class Dock{
  T(ok?(old?"~":"")+pct+"%":"—",x+27,y,52,23,14,ink,true);
  }
 }
+
+
+
 
 
 

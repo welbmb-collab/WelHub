@@ -71,7 +71,7 @@ partial class Dock{
  Box(r,primary?gold:hot?ControlPaint.Light(panel,.15f):panel,primary||hot?gold:Color.FromArgb(105,gold));
  T(title,x,y,w,38,15,primary?bg:Color.White,primary,true,"Segoe UI Semibold");Hit(r,a);
  }
- void Go(int next){if(Device&&next!=page&&OnDemand(S)){if(S.linked)CloseApp(S);else if(S.waiting&&!S.starting)S.Release();}bootPanel=false;
+ void Go(int next){if(page!=next)EndBench("");if(Device&&next!=page&&OnDemand(S)){if(S.linked)CloseApp(S);else if(S.waiting&&!S.starting)S.Release();}bootPanel=false;
  if(Device&&S.native&&next!=page){S.EndDrag(false);S.Park();}
  if(page!=next)FreeArt();empty.Tag=null;page=next;PadSync();if(Device){current=next>7?next-5:next-1;CheckLink(S);}
  selected=active;hover=-1;Arrange();RefreshState();ui.Refresh();
@@ -120,7 +120,7 @@ partial class Dock{
  T(rail>100?"‹":"›",rail-28,0,25,30,23,gold,false,true);
  Hit(new Rectangle(0,0,rail,80),delegate{compact=!compact;Write("Compact",compact);Arrange();});
  Sidebar(H);
- Divider(H-66);T(rail>100?"WelHub  2.0 β14":"2.0 β14",14,H-53,rail-14,32,15,dim);
+ Divider(H-66);T(rail>100?"WelHub  2.0 β18":"2.0 β18",14,H-53,rail-14,32,15,dim);
  if(Device){
  Box(new Rectangle(area.Left-3,area.Top-3,area.Width+5,area.Height+5),bg,Color.FromArgb(190,gold));
  T(current<3?models[current]:S.name,x,6,w-575,43,w<940?28:33,Color.White,true);
@@ -185,7 +185,7 @@ partial class Dock{
  }
  if(page==6){Preferences(x,w,H);return;}
  }  void ExitNow(){exiting=true;Close();if(!IsDisposed)exiting=false;} public Dock(){
- Text="WelHub 2.0 β14"+(elevated?"   •   Administrador":"");Font=new Font("Segoe UI",10);
+ Text="WelHub 2.0 β18"+(elevated?"   •   Administrador":"");Font=new Font("Segoe UI",10);
  MinimumSize=new Size(980,625);Size=new Size(1450,955);StartPosition=FormStartPosition.CenterScreen;WindowState=FormWindowState.Maximized;
  var asm=Assembly.GetExecutingAssembly();
  for(int i=0;i<3;i++){
@@ -200,7 +200,7 @@ partial class Dock{
  Controls.Add(ui);ui.Dock=DockStyle.Fill;ui.Controls.Add(area);
  SetupEmpty();
  for(int idx=0;idx<3;idx++)slots[idx].listed=File.Exists(slots[idx].path);LoadExtras();ReadLooks();slots=Array.FindAll(slots,s=>s.category==0);foreach(var s in slots){s.Setup();area.Controls.Add(s.frame);}
- EqInit();PadInit();WatchMenus();WidgetEvents();ui.Paint+=Render;ui.Resize+=delegate{Arrange();};
+ PadInit();BenchInit();WatchMenus();WidgetEvents();ui.Paint+=Render;ui.Resize+=delegate{Arrange();};
  ui.MouseLeave+=delegate{graphCursor=new Point(-1,-1);if(page==-12)ui.Invalidate();};
  ui.MouseMove+=delegate(object sender,MouseEventArgs e){if(page==-12){graphCursor=e.Location;ui.Invalidate();}int i=hits.FindIndex(t=>t.Item1.Contains(e.Location));if(i!=hover){if(hover>=0&&hover<hits.Count)ui.Invalidate(Rectangle.Inflate(hits[hover].Item1,3,3));hover=i;ui.Cursor=i<0?Cursors.Default:Cursors.Hand;if(i>=0)ui.Invalidate(Rectangle.Inflate(hits[i].Item1,3,3));}};
  ui.MouseClick+=delegate(object sender,MouseEventArgs e){if(e.Button!=MouseButtons.Left)return;var item=hits.Find(t=>t.Item1.Contains(e.Location));if(item!=null)try{item.Item2();}catch(Exception err){MessageBox.Show(err.Message);}};
@@ -213,7 +213,7 @@ partial class Dock{
  Activated+=delegate{ParkOthers();};
  Resize+=delegate{if(WindowState==FormWindowState.Minimized)FreeArt();};
  poll.Tick+=delegate{Tick();};
- Shown+=delegate{CheckUsb();tray.Visible=true;RefreshWidget();if(windowsLogin)Login();else if(auto)OpenThree(true);else Connect();poll.Start();if(mini)HideTray();};
+ Shown+=delegate{CheckUsb();tray.Visible=true;RefreshWidget();if(windowsLogin)Login();else if(auto)OpenThree(true);else Connect();poll.Start();if(mini)HideTray();if(autoCheck)CheckBuild(false);};
  FormClosing+=delegate(object o,FormClosingEventArgs e){
  if(!exiting&&trayClose&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;HideTray();return;}
  poll.Stop();var closingSet=ExitTargets();foreach(var s in slots)if(!s.Release()){e.Cancel=true;poll.Start();MessageBox.Show("Feche "+s.name+" antes de sair.");return;}
@@ -230,6 +230,10 @@ partial class Dock{
  bool first;using(var m=new System.Threading.Mutex(true,"WelBmBHubV1",out first)){if(first)Application.Run(new Dock());else MessageBox.Show("O WelHub já está aberto. Verifique a bandeja do Windows.");}
  }
 }
+
+
+
+
 
 
 

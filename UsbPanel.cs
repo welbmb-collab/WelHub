@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Windows.Forms;
 using System.Collections.Generic;
@@ -79,7 +79,7 @@ partial class Dock{
  try{BeginInvoke(new Action(delegate{
  if(IsDisposed)return;
  usbState=state;usbBusy=false;packet=mouse;packetKey=key;lastPacket=DateTime.UtcNow;
- headCharging=chargingNow;if(level==-2&&!btTimes.ContainsKey(slots[0])){direct[0]=-1;charge.Remove(slots[0]);updated.Remove(slots[0]);}Publish(0,level);Learn();if((DateTime.UtcNow-referenceTime).TotalSeconds>28||MouseValue()==reference)Publish(1,MouseValue());
+ offlineHead=level==-2;headCharging=chargingNow;if(level==-2&&!btTimes.ContainsKey(slots[0])){direct[0]=-1;charge.Remove(slots[0]);updated.Remove(slots[0]);}Publish(0,level);Learn();if((DateTime.UtcNow-referenceTime).TotalSeconds>28||MouseValue()==reference)Publish(1,MouseValue());
  }));}catch(InvalidOperationException){}
  });
  }
@@ -137,6 +137,7 @@ partial class Dock{
  clock.Tick+=delegate{update();};clock.Start();UpdatePad();update();form.ShowDialog(this);
  }}
 }
+
 
 
 

@@ -9,7 +9,7 @@ partial class Dock{
  Dictionary<Slot,List<Tuple<DateTime,int>>> history=new Dictionary<Slot,List<Tuple<DateTime,int>>>();
  int chosenBattery,usbOffset,clickTest;
  readonly Timer usbClock=new Timer{Interval=120};
- System.Threading.Tasks.Task<Dictionary<string,string>> scanJob;
+ System.Threading.Tasks.Task<Presence> scanJob;
  DateTime scanStarted;
  string scanError="";
  static string UsbLink(Slot slot){return "UsbMatch_"+NormalizeDevice(slot.name+" "+slot.path);}
@@ -20,48 +20,41 @@ partial class Dock{
  if(manual!="")return inventory.ContainsKey(manual)?manual:"";
  string model=NormalizeDevice(i<3?models[i]:slot.name);
  string brand=NormalizeDevice(slot.name+" "+slot.path);
- int kind=i<3?i+2:slot.symbol;
+ bool singleGs=brand.Contains("gamesir")&&Array.FindAll(slots,z=>z.category==0&&NormalizeDevice(z.name+" "+z.path).Contains("gamesir")).Length==1;
  string winner="";int best=0;
  foreach(var item in inventory){
- string id=item.Key,text=NormalizeDevice(item.Value.Split('[')[0]);
+ string id=item.Key,text;if(!observation.names.TryGetValue(id,out text))text=NormalizeDevice(item.Value.Split('[')[0]);
  int score=0;
  if(model.Length>=4&&(text==model||text.EndsWith(model)||text.StartsWith(model)))score=4;
  if(i==0&&id=="VID_3837&PID_6011"||i==1&&Receiver.MouseId(id.ToLowerInvariant()+"&")||i==2&&id=="VID_3151&PID_502D")score=5;
- if(brand.Contains("gamesir")&&id.StartsWith("VID_3537&")&&score<4&&Array.FindAll(slots,z=>z.category==0&&NormalizeDevice(z.name+" "+z.path).Contains("gamesir")).Length==1)score=id=="VID_3537&PID_2106"?3:2;
- if(score==0&&i>=3&&(kind==3||kind==4)&&item.Value.Contains(kind==3?"[Mouse]":"[Keyboard]")&&!item.Value.Contains(kind==3?"[Keyboard]":"[Mouse]")&&Array.FindAll(slots,z=>z.category==0&&z.listed&&(z.symbol==kind||z==slots[kind-2])).Length==1)score=1;
- if(score==0&&kind==5&&item.Value.Contains("[Gamepad]")&&Array.FindAll(slots,z=>z.category==0&&z.symbol==5).Length==1)score=1;
+ if(singleGs&&id.StartsWith("VID_3537&"))score=observation.pads.ContainsKey(id)?5:2;
+ if(score==0&&i>=3&&slot.symbol==5&&!brand.Contains("gamesir")&&observation.pads.ContainsKey(id)
+ &&Array.FindAll(slots,z=>z.category==0&&z.symbol==5).Length==1&&observation.pads.Count==1)score=1;
+
+
  if(score==0)continue;
  bool claimed=false;
- foreach(var z in slots)if(z!=slot&&z.category==0&&(Read(UsbLink(z),"")==id||score==1&&NormalizeDevice(z.name).Length>=4&&text.Contains(NormalizeDevice(z.name)))){claimed=true;break;}
+ foreach(var z in slots)if(z!=slot&&z.category==0&&(Read(UsbLink(z),"")==id)){claimed=true;break;}
  if(claimed)continue;
  if(score>best){best=score;winner=id;}else if(score==best)winner="";
  }
  return winner;
  }
- string Connection(Slot s){
- var id=UsbMatch(s);
- if(id!=""){
- var text=inventory[id].ToLowerInvariant();
- if(id=="VID_3837&PID_6011"||id=="VID_24AE&PID_1416"||id=="VID_3537&PID_1098"||id=="VID_3537&PID_100F"||text.Contains("receiver")||text.Contains("dongle"))return "RX";
- return "USB";}
- if(PadIndex()>=3&&Array.IndexOf(slots,s)==PadIndex()&&padOnline)return "ON";
- return "—";
- }
  void MapUsb(string id,int x,int y){
  Pop(x,y,delegate(ToolStripItemCollection menu){
- Item(menu,"Automático",delegate{foreach(var z in slots)if(Read(UsbLink(z),"")==id)Write(UsbLink(z),"");keyUsb=UsbMatch(slots[2])!="";ui.Invalidate();});
+ Item(menu,"Automático",delegate{foreach(var z in slots)if(Read(UsbLink(z),"")==id)Write(UsbLink(z),"");keyUsb=Connection(slots[2])=="USB";ui.Invalidate();});
  foreach(var z in slots){if(z.category!=0)continue;var target=z;
  Item(menu,(Read(UsbLink(z),"")==id?"✓ ":"")+z.name.Replace("&","&&"),delegate{
  foreach(var other in slots)if(Read(UsbLink(other),"")==id)Write(UsbLink(other),"");
- Write(UsbLink(target),id);keyUsb=UsbMatch(slots[2])!="";ui.Invalidate();
+ Write(UsbLink(target),id);keyUsb=Connection(slots[2])=="USB";ui.Invalidate();
  });}
  });
  }
- bool padOnline; void CheckUsb(){
+ void CheckUsb(){
  if(exiting||IsDisposed||!IsHandleCreated||usbChecking||DateTime.UtcNow<nextInventory)return;
  if(scanJob!=null&&!scanJob.IsCompleted){scanError="Tempo esgotado · aguarde ou tente novamente";return;}
  usbChecking=true;scanStarted=DateTime.UtcNow;
- scanJob=System.Threading.Tasks.Task.Run(()=>{try{return UsbInfo.List();}catch(Exception){return null;}});
+ scanJob=System.Threading.Tasks.Task.Run(()=>{try{return Presence.Scan();}catch(Exception){return null;}});
  usbClock.Tick-=FinishUsb;usbClock.Tick+=FinishUsb;usbClock.Start();
  }
  void FinishUsb(object sender,EventArgs args){
@@ -72,8 +65,8 @@ partial class Dock{
  scanError=items!=null?"":scanJob.IsCompleted?"Consulta USB indisponível":"Tempo esgotado · aguardando resposta";
  usbReady=items!=null;
  if(usbReady){
- inventory=items;
- keyUsb=UsbMatch(slots[2])!="";
+ observation=items;inventory=items.devices;
+ keyUsb=Connection(slots[2])=="USB";
  }
  ui.Invalidate();if(bar!=null&&bar.Visible)bar.Invalidate();
  } string logRoot=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"WelHub","BatteryHistory");
@@ -120,21 +113,21 @@ partial class Dock{
  var now=DateTime.UtcNow;if((now-lastSample).TotalSeconds<15)return;lastSample=now;
  foreach(var slot in slots){
  int n;DateTime at;
- if(!charge.TryGetValue(slot,out n)||!updated.TryGetValue(slot,out at)||(now-at).TotalMinutes>=5)continue;
+ if(!ActiveLevel(slot,out n,out at))continue;
  RecordLevel(slot,at,CardLevel(slot,n),now);
  }} void MonitorPage(int x,int w,int h){
  bool diag=page==-13;
- T(diag?"Diagnóstico":"Baterias",x,15,w-350,52,34,Color.White,true);
+ T(diag?"Diagnóstico":"Baterias",x,15,diag?210:w-350,52,diag?26:34,Color.White,true);
  if(diag){
- Btn("USB e mouse",x+w-474,24,148,delegate{padPage=false;PadSync();ui.Invalidate();},!padPage);
- Btn("Controle",x+w-316,24,130,delegate{padPage=true;PadSync();ui.Invalidate();},padPage);
- if(padPage){Btn("Voltar ao início",x+w-176,24,176,()=>Go(0));ControllerPage(x,w,h);return;}
- }
- Btn(diag?"Atualizar USB":"Fontes de leitura",x+w-176,24,176,delegate{if(diag){nextInventory=DateTime.MinValue;CheckUsb();}else UsbDialog();},true);
- if(diag){
+ string[] tabs={"USB","Mouse","Teclado","Áudio","Controle"};
+ int tw=Math.Min(137,(w-190)/5);
+ for(int i=0;i<5;i++){int z=i;Btn(tabs[i],x+w-(5-i)*tw,24,tw-5,()=>SelectBench(z),padPage?i==4:i==lab);}
+ if(padPage){ControllerPage(x,w,h);return;}
+ if(lab>0){BenchPage(x,w,h);return;}
+ }else Btn("Fontes de leitura",x+w-176,24,176,()=>UsbDialog(),true); if(diag){
  int width=w*58/100,b=x+width+16,c=w-width-16;
  Box(new Rectangle(x,91,width,h-126),panel,Color.FromArgb(95,gold));
- T("Conexões USB",x+20,107,width-40,35,21,Color.White,true);
+ T("Conexões USB",x+20,107,width-160,35,19,Color.White,true);Btn("Atualizar",x+width-120,105,102,delegate{nextInventory=DateTime.MinValue;CheckUsb();});
  T(usbChecking&&!usbReady?"Verificando…":!usbReady?scanError:inventory.Count+" dispositivos encontrados",x+20,148,width-40,28,15,dim);
  int cap=Math.Max(1,(h-292)/62),y=184;
  if(usbOffset>=inventory.Count)usbOffset=0;
@@ -217,3 +210,8 @@ partial class Dock{
  T("Mínima "+min+"%      Máxima "+max+"%      Última leitura "+points[points.Count-1].Item2+"%",x+18,low+43,w-36,27,14,gold,true,true);
  }
 }
+
+
+
+
+

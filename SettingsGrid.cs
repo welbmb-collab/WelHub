@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows.Forms;
 using System.Drawing;
 using System.Diagnostics;
@@ -8,6 +8,7 @@ partial class Dock{
  int gap=16,c=(w-gap)/2,right=x+c+gap;
  int top=H<670?82:111, row=Math.Min(83,(H-top-158)/6), hh=row*3+53, lower=top+hh+gap;
  if(top>90)T("Escolha como o WelHub abre, exibe e encerra seus programas.",x+1,69,w-190,26,16,dim);
+ Btn(installedBuild?"Reabrir depois":checkingBuild?"Verificando…":availableBuild!=null?"Beta "+availableBuild.version+" disponível":"Atualizações",x+w-334,29,163,()=>UpdatesMenu(x+w-334,69),availableBuild!=null);
  Btn("Sair do WelHub",x+w-161,29,161,ExitNow);
  Section(x,top,c,hh,"\uE7E8","Inicialização");
  Section(right,top,c,hh,"\uE8A7","Janela e bandeja");
@@ -48,5 +49,6 @@ partial class Dock{
  Hit(r,delegate{act();ui.Invalidate();});
  }
 }
+
 
 

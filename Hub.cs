@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Drawing;
 using System.Diagnostics;
@@ -320,7 +320,15 @@ partial class Dock : Form {
  Canvas empty=new Canvas();
  Panel area=new Panel();
  void SelectSlot(int i){Go(i+1);} // Execute installed apps in the interactive Explorer session when WelHub is elevated.
+ static bool LocalExecutable(string file){
+ try{
+ if(String.IsNullOrWhiteSpace(file)||file.Length<7||!Char.IsLetter(file[0])||file[1]!=':'||file[2]!=Path.DirectorySeparatorChar||file.IndexOf(':',2)>=0)return false;
+ return String.Equals(Path.GetExtension(file),".exe",StringComparison.OrdinalIgnoreCase)
+ &&new DriveInfo(Path.GetPathRoot(file)).DriveType!=DriveType.Network;
+ }catch(Exception){return false;}
+ }
  static void Launch(string file,bool minimized){
+ if(!LocalExecutable(file))throw new InvalidOperationException("Selecione um executável .exe em um disco local.");
  if(!File.Exists(file))throw new FileNotFoundException("Executável não encontrado. Verifique a instalação.");
  string folder=Path.GetDirectoryName(file);
  if(!elevated){
@@ -505,6 +513,8 @@ partial class Dock : Form {
  }catch(Exception e){MessageBox.Show(e.Message);}
  }
 }
+
+
 
 
 
